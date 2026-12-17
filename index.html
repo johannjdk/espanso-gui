@@ -1407,7 +1407,7 @@
 
               <div class="download-card-body">
                 <p class="small text-secondary mb-1">
-                  Native disk images (.dmg) for Apple silicon and Intel processors:
+                  Drag-and-drop installer disk images (.dmg) for Apple silicon and Intel processors:
                 </p>
 
                 <!-- Apple Silicon -->
@@ -1468,13 +1468,34 @@
 
               <div class="download-card-body">
                 <p class="small text-secondary mb-1">
-                  Standalone portable archive for 64-bit Windows:
+                  Installer and portable archive for 64-bit Windows:
                 </p>
 
+                <!-- Windows Installer -->
                 <div class="package-box">
                   <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="fw-semibold small">
-                      <i class="bi bi-pc-display me-1" style="color: var(--espanso);"></i> Windows 10 / 11 (64-bit)
+                      <i class="bi bi-pc-display me-1" style="color: var(--espanso);"></i> Windows Installer (64-bit)
+                    </span>
+                    <span class="package-format-badge" id="windows-setup-tag">.exe</span>
+                  </div>
+                  <a
+                    id="btn-download-windows-setup"
+                    href="https://github.com/johannjdk/espanso-gui/releases"
+                    target="_blank"
+                    rel="noopener"
+                    class="btn btn-espanso-primary btn-sm w-100 d-flex align-items-center justify-content-center gap-2"
+                  >
+                    <i class="bi bi-download"></i>
+                    <span>Download Windows Installer</span>
+                  </a>
+                </div>
+
+                <!-- Portable ZIP -->
+                <div class="package-box">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-semibold small">
+                      <i class="bi bi-file-earmark-zip me-1 text-secondary"></i> Portable Archive (64-bit)
                     </span>
                     <span class="package-format-badge" id="windows-x64-tag">.zip</span>
                   </div>
@@ -1483,18 +1504,18 @@
                     href="https://github.com/johannjdk/espanso-gui/releases"
                     target="_blank"
                     rel="noopener"
-                    class="btn btn-espanso-primary btn-sm w-100 d-flex align-items-center justify-content-center gap-2"
+                    class="btn btn-outline-theme btn-sm w-100 d-flex align-items-center justify-content-center gap-2"
                   >
                     <i class="bi bi-download"></i>
-                    <span>Download Windows ZIP</span>
+                    <span>Download Portable ZIP</span>
                   </a>
                 </div>
 
                 <div class="p-3 rounded bg-surface-2 border border-subtle small text-secondary">
                   <p class="mb-1 fw-semibold text-light">Quick Start on Windows:</p>
                   <ol class="ps-3 mb-0">
-                    <li>Extract the downloaded <kbd>.zip</kbd> folder.</li>
-                    <li>Launch <kbd>Espanso GUI.exe</kbd>.</li>
+                    <li>Run the <kbd>setup.exe</kbd> installer (or extract the portable <kbd>.zip</kbd>).</li>
+                    <li>Launch <kbd>Espanso GUI</kbd> from the Start Menu or desktop.</li>
                   </ol>
                 </div>
               </div>
@@ -2082,6 +2103,7 @@ python3 -m espanso_gui</code></pre>
             const archTag = document.getElementById("arch-tag");
             const macosArmTag = document.getElementById("macos-arm64-tag");
             const macosX64Tag = document.getElementById("macos-x64-tag");
+            const windowsSetupTag = document.getElementById("windows-setup-tag");
             const windowsX64Tag = document.getElementById("windows-x64-tag");
 
             if (appimageTag) appimageTag.textContent = release.tag_name;
@@ -2091,10 +2113,12 @@ python3 -m espanso_gui</code></pre>
             if (archTag) archTag.textContent = release.tag_name;
             if (macosArmTag) macosArmTag.textContent = release.tag_name;
             if (macosX64Tag) macosX64Tag.textContent = release.tag_name;
+            if (windowsSetupTag) windowsSetupTag.textContent = release.tag_name;
             if (windowsX64Tag) windowsX64Tag.textContent = release.tag_name;
           }
 
           let appimageUrl = "";
+          let windowsSetupUrl = "";
           let windowsUrl = "";
           let macosArmUrl = "";
 
@@ -2130,6 +2154,11 @@ python3 -m espanso_gui</code></pre>
                 const macosX64Btn = document.getElementById("btn-download-macos-x64");
                 if (macosX64Btn) macosX64Btn.href = asset.browser_download_url;
               }
+              if (name.includes("windows") && name.endsWith(".exe")) {
+                windowsSetupUrl = asset.browser_download_url;
+                const windowsSetupBtn = document.getElementById("btn-download-windows-setup");
+                if (windowsSetupBtn) windowsSetupBtn.href = asset.browser_download_url;
+              }
               if (name.includes("windows") && name.endsWith(".zip")) {
                 windowsUrl = asset.browser_download_url;
                 const windowsX64Btn = document.getElementById("btn-download-windows-x64");
@@ -2141,8 +2170,8 @@ python3 -m espanso_gui</code></pre>
             const os = detectOS();
             const heroBtn = document.getElementById("hero-download-btn");
             if (heroBtn) {
-              if (os.id === "windows" && windowsUrl) {
-                heroBtn.href = windowsUrl;
+              if (os.id === "windows" && (windowsSetupUrl || windowsUrl)) {
+                heroBtn.href = windowsSetupUrl || windowsUrl;
               } else if (os.id === "linux" && appimageUrl) {
                 heroBtn.href = appimageUrl;
               } else if (os.id === "macos" && macosArmUrl) {
