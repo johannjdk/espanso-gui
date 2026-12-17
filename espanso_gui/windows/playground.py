@@ -57,6 +57,8 @@ class PlaygroundMixin:
             show = not self.playground_panel.isVisible()
 
         self.playground_panel.setVisible(show)
+        if hasattr(self, "playground_action"):
+            self.playground_action.setChecked(show)
         if show:
             target_h = getattr(self, "_playground_height", 140)
             total = self.vertical_splitter.height()

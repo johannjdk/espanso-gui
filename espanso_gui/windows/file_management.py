@@ -57,12 +57,12 @@ class FileManagementMixin:
             self,
             "Unsaved changes",
             "Save changes before continuing?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Yes,
+            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Save,
         )
         if answer == QMessageBox.StandardButton.Cancel:
             return False
-        return answer != QMessageBox.StandardButton.Yes or self.save_current_file()
+        return answer != QMessageBox.StandardButton.Save or self.save_current_file()
     def on_file_selected(self) -> None:
         selected = self.file_tree.selectedItems()
         if not selected:

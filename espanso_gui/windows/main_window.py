@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPoint, QTimer, Qt
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter
+from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter, QStyle
 
 from .. import __version__
 from ..config_service import ConfigService
@@ -54,27 +54,33 @@ class MainWindow(MenuMixin, WindowLayoutMixin, FileManagementMixin, MatchManagem
     @dirty.setter
     def dirty(self, value: bool) -> None:
         self._dirty = value
-        if hasattr(self, "file_label"):
+        if hasattr(self, "_doc_label"):
             self._update_document_labels()
 
     def _update_document_labels(self) -> None:
         """Show the current file and whether its in-memory edits need saving."""
         if self.current_file is None:
-            self.file_label.setText("No file selected")
+            self._doc_label.setText("No file selected")
+            self._doc_label.setToolTip(str(self.config_path))
+            self._mod_label.setText("")
             self.setWindowTitle(APP_NAME)
             return
-        suffix = " — unsaved changes" if self.dirty else ""
         marker = " *" if self.dirty else ""
-        self.file_label.setText(f"File: {self.current_file.name}{suffix}")
+        self._doc_label.setText(self.current_file.name)
+        self._doc_label.setToolTip(str(self.current_file))
+        self._mod_label.setText("Modified" if self.dirty else "")
         self.setWindowTitle(f"{APP_NAME} — {self.current_file.name}{marker}")
+
     def _build_ui(self) -> None:
         self.resize(1280, 820)
         self.setWindowTitle(APP_NAME)
-        self._load_window_icon()
-        self._build_menu()
-    def _load_window_icon(self) -> None:
         self.setWindowIcon(application_icon())
+        self._build_central_area()
+        self._build_statusbar()
+        self._build_menu()
+        self._build_toolbar()
 
+    def _build_central_area(self) -> None:
         self.horizontal_splitter = QSplitter(Qt.Orientation.Horizontal)
         self.horizontal_splitter.addWidget(self._build_file_panel())
         self.horizontal_splitter.addWidget(self._build_editor_panel())
@@ -88,6 +94,12 @@ class MainWindow(MenuMixin, WindowLayoutMixin, FileManagementMixin, MatchManagem
         self.vertical_splitter.setSizes([1000, 0])
 
         self.setCentralWidget(self.vertical_splitter)
+
+    def _build_statusbar(self) -> None:
+        self._doc_label = QLabel("No file selected")
+        self._doc_label.setToolTip(str(self.config_path))
+        self._mod_label = QLabel("")
+
         self.espanso_version = ConfigService.detect_espanso_version()
         ver_text = f"Espanso: {self.espanso_version}" if self.espanso_version else "Espanso: not detected"
         self.version_label = QLabel(ver_text)
@@ -99,9 +111,10 @@ class MainWindow(MenuMixin, WindowLayoutMixin, FileManagementMixin, MatchManagem
         self.status_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.status_btn.clicked.connect(self._show_espanso_control_menu)
 
+        self.statusBar().addWidget(self._doc_label, 1)
+        self.statusBar().addPermanentWidget(self._mod_label)
         self.statusBar().addPermanentWidget(self.status_btn)
         self.statusBar().addPermanentWidget(self.version_label)
-        self.statusBar().showMessage(f"Configuration folder: {self.config_path}")
 
         self._status_timer = QTimer(self)
         self._status_timer.timeout.connect(self.update_espanso_status)
@@ -192,20 +205,20 @@ class MainWindow(MenuMixin, WindowLayoutMixin, FileManagementMixin, MatchManagem
         menu = QMenu(self)
         is_running = getattr(self, "_espanso_running", None)
 
-        start_act = menu.addAction("Start Espanso")
+        start_act = menu.addAction(self._icon(QStyle.StandardPixmap.SP_MediaPlay), "Start Espanso")
         start_act.setEnabled(is_running is False)
         start_act.triggered.connect(self.start_espanso)
 
-        stop_act = menu.addAction("Stop Espanso")
+        stop_act = menu.addAction(self._icon(QStyle.StandardPixmap.SP_MediaStop), "Stop Espanso")
         stop_act.setEnabled(is_running is True)
         stop_act.triggered.connect(self.stop_espanso)
 
-        restart_act = menu.addAction("Restart Espanso")
+        restart_act = menu.addAction(self._icon(QStyle.StandardPixmap.SP_BrowserReload), "Restart Espanso")
         restart_act.setEnabled(is_running is not None)
         restart_act.triggered.connect(self.restart_espanso)
 
         menu.addSeparator()
-        refresh_act = menu.addAction("Refresh status")
+        refresh_act = menu.addAction("Refresh Status")
         refresh_act.triggered.connect(self.update_espanso_status)
 
         menu.exec(self.status_btn.mapToGlobal(QPoint(0, -menu.sizeHint().height())))
