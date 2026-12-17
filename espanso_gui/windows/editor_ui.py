@@ -109,6 +109,8 @@ class WindowLayoutMixin:
         self._update_menu_actions()
         menu = QMenu(self.file_tree)
         menu.addAction(self.new_config_action)
+        menu.addAction(self.rename_config_action)
+        menu.addAction(self.duplicate_config_action)
         menu.addAction(self.yaml_action)
         menu.addSeparator()
         menu.addAction(self.delete_config_action)
