@@ -1,5 +1,5 @@
 pkgname=espanso-gui-qt
-pkgver=1.3.6
+pkgver=1.4.0
 pkgrel=1
 pkgdesc='Desktop editor for Espanso configuration files'
 arch=('any')
