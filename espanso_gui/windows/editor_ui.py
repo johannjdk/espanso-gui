@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSplitter,
     QStackedWidget,
+    QStyle,
     QTableWidget,
     QTabWidget,
     QTextEdit,
@@ -45,29 +46,20 @@ class WindowLayoutMixin:
         panel = QWidget()
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(8, 8, 8, 8)
-        layout.addWidget(QLabel("Configuration files"))
-        search_button = QPushButton("Search all configurations…")
-        search_button.setToolTip("Search all match files (Ctrl+F)")
-        search_button.clicked.connect(self.search_all_configurations)
-        layout.addWidget(search_button)
-        packages_button = QPushButton("Hub packages…")
-        packages_button.setToolTip("Browse and install Espanso Hub packages (Ctrl+Shift+P)")
-        packages_button.clicked.connect(self.open_packages)
-        layout.addWidget(packages_button)
-        buttons = QHBoxLayout()
-        new_button = QPushButton("New…")
-        delete_button = QPushButton("Delete")
-        delete_button.setToolTip("Delete the selected configuration file")
-        new_button.clicked.connect(self.new_file)
-        delete_button.clicked.connect(self.delete_file)
-        buttons.addWidget(new_button)
-        buttons.addWidget(delete_button)
-        layout.addLayout(buttons)
+
+        self.sidebar_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.sidebar_splitter.setChildrenCollapsible(False)
+
+        file_box = QGroupBox("Configuration files")
+        file_layout = QVBoxLayout(file_box)
         self.file_tree = MatchFileTreeWidget(self.move_match_to)
         self.file_tree.setHeaderHidden(True)
         self.file_tree.itemSelectionChanged.connect(self.on_file_selected)
-        self.file_tree.setMinimumHeight(130)
-        layout.addWidget(self.file_tree, 1)
+        self.file_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.file_tree.customContextMenuRequested.connect(self._show_file_context_menu)
+        self.file_tree.setMinimumHeight(110)
+        file_layout.addWidget(self.file_tree)
+        self.sidebar_splitter.addWidget(file_box)
 
         self.match_sidebar = QGroupBox("Matches")
         match_layout = QVBoxLayout(self.match_sidebar)
@@ -105,16 +97,36 @@ class WindowLayoutMixin:
         self.match_table.setAlternatingRowColors(True)
         self.match_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.match_table.setSortingEnabled(True)
+        self.match_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.match_table.customContextMenuRequested.connect(self._show_match_context_menu)
         match_layout.addWidget(self.match_table, 1)
-        layout.addWidget(self.match_sidebar, 2)
+        self.sidebar_splitter.addWidget(self.match_sidebar)
+        self.sidebar_splitter.setSizes([200, 420])
+        layout.addWidget(self.sidebar_splitter)
         return panel
+
+    def _show_file_context_menu(self, pos: QPoint) -> None:
+        self._update_menu_actions()
+        menu = QMenu(self.file_tree)
+        menu.addAction(self.new_config_action)
+        menu.addAction(self.yaml_action)
+        menu.addSeparator()
+        menu.addAction(self.delete_config_action)
+        menu.exec(self.file_tree.viewport().mapToGlobal(pos))
+
+    def _show_match_context_menu(self, pos: QPoint) -> None:
+        self._update_menu_actions()
+        menu = QMenu(self.match_table)
+        menu.addAction(self.new_match_action)
+        menu.addSeparator()
+        for action in self.match_actions:
+            menu.addAction(action)
+        menu.exec(self.match_table.viewport().mapToGlobal(pos))
+
     def _build_editor_panel(self) -> QWidget:
         self.editor = QWidget()
         editor_layout = QVBoxLayout(self.editor)
         editor_layout.setContentsMargins(8, 8, 8, 8)
-
-        self.file_label = QLabel("No file selected")
-        editor_layout.addWidget(self.file_label)
 
         self.editor_content = QWidget()
         content_layout = QVBoxLayout(self.editor_content)
@@ -127,9 +139,6 @@ class WindowLayoutMixin:
         self.match_editor_box = QFrame()
         self.match_editor_box.setFrameShape(QFrame.Shape.StyledPanel)
         box = QVBoxLayout(self.match_editor_box)
-
-        match_editor_title = QLabel("Edit selected match")
-        box.addWidget(match_editor_title)
 
         basics_box = QGroupBox("Basic settings")
         top_form = QFormLayout(basics_box)
@@ -533,7 +542,9 @@ class WindowLayoutMixin:
         self.var_script_edit.setPlaceholderText("e.g. /path/to/script.sh or python script.py")
         self.var_script_edit.textChanged.connect(self.on_var_script_path_changed)
         script_path_row.addWidget(self.var_script_edit)
-        self.btn_browse_var_script = QPushButton("Browse…")
+        self.btn_browse_var_script = QPushButton(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon), "Browse…"
+        )
         self.btn_browse_var_script.clicked.connect(self.browse_var_script)
         script_path_row.addWidget(self.btn_browse_var_script)
         path_layout.addRow("Script path (path):", script_path_row)
@@ -586,13 +597,6 @@ class WindowLayoutMixin:
 
         scroll_area.setWidget(self.match_editor_box)
         content_layout.addWidget(scroll_area, 1)
-
-        bottom = QHBoxLayout()
-        bottom.addStretch()
-        self.save_btn = QPushButton("Save")
-        self.save_btn.clicked.connect(self.save_current_file)
-        bottom.addWidget(self.save_btn)
-        content_layout.addLayout(bottom)
 
         editor_layout.addWidget(self.editor_content, 1)
         self._update_editor_line_numbers()

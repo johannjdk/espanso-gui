@@ -6,18 +6,24 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QApplication, QLineEdit, QMenu, QPlainTextEdit, QTextEdit
+from PySide6.QtGui import QAction, QIcon, QKeySequence
+from PySide6.QtWidgets import QApplication, QLineEdit, QMenu, QPlainTextEdit, QStyle, QTextEdit, QToolBar
 
 from ..ui.about_dialog import show_about_dialog
 
 
 class MenuMixin:
+    def _icon(self, sp: QStyle.StandardPixmap) -> QIcon:
+        return self.style().standardIcon(sp)
+
     def _menu_action(
         self, menu: QMenu, title: str, callback: Callable[..., object],
         shortcut: str | QKeySequence.StandardKey | None = None,
+        icon: QStyle.StandardPixmap | None = None,
     ) -> QAction:
         action = QAction(title, self)
+        if icon is not None:
+            action.setIcon(self._icon(icon))
         if shortcut is not None:
             action.setShortcut(shortcut)
         action.triggered.connect(callback)
@@ -25,18 +31,29 @@ class MenuMixin:
         return action
 
     def _build_menu(self) -> None:
-        file_menu = self.menuBar().addMenu("File")
-        self._menu_action(file_menu, "New configuration…", self.new_file, "Ctrl+N")
-        self.save_action = self._menu_action(file_menu, "Save", self.save_current_file, "Ctrl+S")
-        self.delete_config_action = self._menu_action(file_menu, "Delete configuration…", self.delete_file)
+        file_menu = self.menuBar().addMenu("&File")
+        self.new_config_action = self._menu_action(
+            file_menu, "New Configuration…", self.new_file,
+            QKeySequence.StandardKey.New, QStyle.StandardPixmap.SP_FileIcon,
+        )
+        self.new_config_action.setIconText("New Config…")
+        self.save_action = self._menu_action(
+            file_menu, "Save", self.save_current_file,
+            QKeySequence.StandardKey.Save, QStyle.StandardPixmap.SP_DialogSaveButton,
+        )
+        self.delete_config_action = self._menu_action(
+            file_menu, "Delete Configuration…", self.delete_file,
+            icon=QStyle.StandardPixmap.SP_TrashIcon,
+        )
+        self.delete_config_action.setIconText("Delete Config")
         file_menu.addSeparator()
         self.yaml_action = self._menu_action(file_menu, "Expert YAML…", self.open_yaml_editor, "Ctrl+E")
-        self._menu_action(file_menu, "Espanso configuration…", self.open_espanso_configuration)
+        self._menu_action(file_menu, "Espanso Configuration…", self.open_espanso_configuration)
         self._menu_action(file_menu, "Espanso GUI Configuration", self.open_espanso_gui_configuration)
         file_menu.addSeparator()
-        self._menu_action(file_menu, "Quit", self.close, "Ctrl+Q")
+        self._menu_action(file_menu, "Quit", self.close, QKeySequence.StandardKey.Quit)
 
-        edit_menu = self.menuBar().addMenu("Edit")
+        edit_menu = self.menuBar().addMenu("&Edit")
         self.text_actions = {}
         for title, method, shortcut in (
             ("Undo", "undo", QKeySequence.StandardKey.Undo),
@@ -44,7 +61,7 @@ class MenuMixin:
             ("Cut", "cut", QKeySequence.StandardKey.Cut),
             ("Copy", "copy", QKeySequence.StandardKey.Copy),
             ("Paste", "paste", QKeySequence.StandardKey.Paste),
-            ("Select all", "selectAll", QKeySequence.StandardKey.SelectAll),
+            ("Select All", "selectAll", QKeySequence.StandardKey.SelectAll),
         ):
             if method in ("cut", "selectAll"):
                 edit_menu.addSeparator()
@@ -52,32 +69,48 @@ class MenuMixin:
                 edit_menu, title, lambda checked=False, method=method: self._edit_text(method), shortcut
             )
         edit_menu.addSeparator()
-        self.new_match_action = self._menu_action(edit_menu, "New match", self.new_match, "Ctrl+Shift+N")
+        self.new_match_action = self._menu_action(edit_menu, "New Match", self.new_match, "Ctrl+Shift+N")
         self.match_actions = [
-            self._menu_action(edit_menu, "Duplicate match", self.duplicate_match, "Ctrl+D"),
-            self._menu_action(edit_menu, "Move match…", self.move_match, "Ctrl+Shift+M"),
-            self._menu_action(edit_menu, "Delete match…", self.delete_match, "Ctrl+Shift+Delete"),
+            self._menu_action(edit_menu, "Duplicate Match", self.duplicate_match, "Ctrl+D"),
+            self._menu_action(edit_menu, "Move Match…", self.move_match, "Ctrl+Shift+M"),
+            self._menu_action(
+                edit_menu, "Delete Match…", self.delete_match,
+                "Ctrl+Shift+Delete", QStyle.StandardPixmap.SP_TrashIcon,
+            ),
         ]
 
-        search_menu = self.menuBar().addMenu("Search")
-        self._menu_action(search_menu, "Search all configurations…", self.search_all_configurations, "Ctrl+F")
+        search_menu = self.menuBar().addMenu("&Search")
+        self.search_action = self._menu_action(
+            search_menu, "Search All Configurations…", self.search_all_configurations,
+            QKeySequence.StandardKey.Find,
+        )
+        self.search_action.setIconText("Search…")
         self.filter_action = self._menu_action(
-            search_menu, "Filter current file", self._focus_match_filter, "Ctrl+L"
+            search_menu, "Filter Current File", self._focus_match_filter, "Ctrl+L"
         )
 
-        tools_menu = self.menuBar().addMenu("Tools")
-        self._menu_action(tools_menu, "Match playground", self.toggle_playground, "Ctrl+P")
-        self._menu_action(tools_menu, "Packages…", self.open_packages, "Ctrl+Shift+P")
+        tools_menu = self.menuBar().addMenu("&Tools")
+        self.playground_action = self._menu_action(tools_menu, "Match Playground", self.toggle_playground, "Ctrl+P")
+        self.playground_action.setCheckable(True)
+        self.playground_action.setIconText("Playground")
+        self.packages_action = self._menu_action(tools_menu, "Packages…", self.open_packages, "Ctrl+Shift+P")
         self._menu_action(tools_menu, "Statistics…", self.open_statistics)
         tools_menu.addSeparator()
-        self.start_espanso_action = self._menu_action(tools_menu, "Start Espanso", self.start_espanso)
-        self.stop_espanso_action = self._menu_action(tools_menu, "Stop Espanso", self.stop_espanso)
-        self.restart_espanso_action = self._menu_action(tools_menu, "Restart Espanso", self.restart_espanso, "Ctrl+Shift+R")
+        self.start_espanso_action = self._menu_action(
+            tools_menu, "Start Espanso", self.start_espanso, icon=QStyle.StandardPixmap.SP_MediaPlay
+        )
+        self.stop_espanso_action = self._menu_action(
+            tools_menu, "Stop Espanso", self.stop_espanso, icon=QStyle.StandardPixmap.SP_MediaStop
+        )
+        self.restart_espanso_action = self._menu_action(
+            tools_menu, "Restart Espanso", self.restart_espanso,
+            "Ctrl+Shift+R", QStyle.StandardPixmap.SP_BrowserReload,
+        )
 
-        help_menu = self.menuBar().addMenu("Help")
+        help_menu = self.menuBar().addMenu("&Help")
         self._menu_action(
             help_menu,
-            "Check for updates…",
+            "Check for Updates…",
             lambda: self.check_for_updates(manual=True),
         )
         self._menu_action(
@@ -93,6 +126,23 @@ class MenuMixin:
         QApplication.instance().focusChanged.connect(self._update_menu_actions)
         QApplication.clipboard().dataChanged.connect(self._update_menu_actions)
         self._update_menu_actions()
+
+    def _build_toolbar(self) -> None:
+        toolbar = QToolBar("Main Toolbar", self)
+        toolbar.setObjectName("MainToolbar")
+        toolbar.setMovable(False)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        toolbar.addAction(self.new_config_action)
+        toolbar.addAction(self.save_action)
+        toolbar.addAction(self.delete_config_action)
+        toolbar.addSeparator()
+        toolbar.addAction(self.yaml_action)
+        toolbar.addAction(self.search_action)
+        toolbar.addAction(self.packages_action)
+        toolbar.addAction(self.playground_action)
+        toolbar.addSeparator()
+        toolbar.addAction(self.restart_espanso_action)
+        self.addToolBar(toolbar)
 
     def _text_editor(self) -> QLineEdit | QTextEdit | QPlainTextEdit | None:
         widget = QApplication.focusWidget()
