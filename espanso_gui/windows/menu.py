@@ -41,6 +41,12 @@ class MenuMixin:
             file_menu, "Save", self.save_current_file,
             QKeySequence.StandardKey.Save, QStyle.StandardPixmap.SP_DialogSaveButton,
         )
+        self.rename_config_action = self._menu_action(
+            file_menu, "Rename Configuration…", self.rename_file, "F2"
+        )
+        self.duplicate_config_action = self._menu_action(
+            file_menu, "Duplicate Configuration…", self.duplicate_file
+        )
         self.delete_config_action = self._menu_action(
             file_menu, "Delete Configuration…", self.delete_file,
             icon=QStyle.StandardPixmap.SP_TrashIcon,
@@ -167,9 +173,10 @@ class MenuMixin:
         self.new_match_action.setEnabled(has_file)
         self.filter_action.setEnabled(has_file)
         files = self.file_tree.selectedItems()
-        self.delete_config_action.setEnabled(
-            bool(files) and isinstance(files[0].data(0, Qt.ItemDataRole.UserRole), Path)
-        )
+        has_selected_file = bool(files) and isinstance(files[0].data(0, Qt.ItemDataRole.UserRole), Path)
+        self.rename_config_action.setEnabled(has_selected_file)
+        self.duplicate_config_action.setEnabled(has_selected_file)
+        self.delete_config_action.setEnabled(has_selected_file)
         has_match = has_file and 0 <= self.selected_match < len(self.matches)
         rows = self.match_table.selectionModel().selectedRows()
         has_match = has_match and any(

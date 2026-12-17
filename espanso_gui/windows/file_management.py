@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -96,32 +97,90 @@ class FileManagementMixin:
             self.clear_match_form()
             self.match_editor_box.setEnabled(False)
             self.delete_match_btn.setEnabled(False)
-    def new_file(self) -> None:
-        name, accepted = QInputDialog.getText(self, "New configuration", "File name (.yml):")
+    def _selected_file_path(self) -> Path | None:
+        selected = self.file_tree.selectedItems()
+        if not selected:
+            return None
+        path = selected[0].data(0, Qt.ItemDataRole.UserRole)
+        return path if isinstance(path, Path) else None
+
+    def _prompt_yaml_filename(
+        self, title: str, prompt: str, *, default: str = "", target_dir: Path | None = None
+    ) -> Path | None:
+        name, accepted = QInputDialog.getText(self, title, prompt, text=default)
         if not accepted or not name.strip():
-            return
+            return None
         name = name.strip()
         if not name.endswith(".yml"):
             name += ".yml"
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.yml", name):
             QMessageBox.warning(self, "Invalid name", "Use a simple filename ending in .yml.")
-            return
-        path = self.config_path / name
+            return None
+        path = (target_dir or self.config_path) / name
         if path.exists():
             QMessageBox.warning(self, "Already exists", f"{name} already exists.")
+            return None
+        return path
+
+    def new_file(self) -> None:
+        path = self._prompt_yaml_filename("New configuration", "File name (.yml):")
+        if path is None:
             return
         try:
             ConfigService.save_yaml(path, [])
         except OSError as error:
             QMessageBox.critical(self, "Create failed", str(error))
             return
-        self.load_files()
+        self.load_files(selected_path=path)
         self.load_file(path)
-    def delete_file(self) -> None:
-        selected = self.file_tree.selectedItems()
-        if not selected or not isinstance(selected[0].data(0, Qt.ItemDataRole.UserRole), Path):
+
+    def rename_file(self) -> None:
+        path = self._selected_file_path()
+        if path is None:
             return
-        path: Path = selected[0].data(0, Qt.ItemDataRole.UserRole)
+        if path == self.current_file and not self._ask_save_changes():
+            return
+        target = self._prompt_yaml_filename(
+            "Rename configuration", "New file name (.yml):", default=path.name, target_dir=path.parent
+        )
+        if target is None:
+            return
+        try:
+            path.rename(target)
+        except OSError as error:
+            QMessageBox.critical(self, "Rename failed", str(error))
+            return
+        if path == self.current_file:
+            self.current_file = target
+            self.match_sidebar.setTitle(f"Matches — {target.name}")
+            self._update_document_labels()
+        self.load_files(selected_path=target)
+        self.statusBar().showMessage(f"Renamed {path.name} to {target.name}", 4000)
+
+    def duplicate_file(self) -> None:
+        path = self._selected_file_path()
+        if path is None:
+            return
+        if path == self.current_file and not self._ask_save_changes():
+            return
+        target = self._prompt_yaml_filename(
+            "Duplicate configuration", "File name (.yml):", default=f"{path.stem}_copy.yml", target_dir=path.parent
+        )
+        if target is None:
+            return
+        try:
+            shutil.copy2(path, target)
+        except OSError as error:
+            QMessageBox.critical(self, "Duplicate failed", str(error))
+            return
+        self.load_files(selected_path=target)
+        self.load_file(target)
+        self.statusBar().showMessage(f"Duplicated {path.name} to {target.name}", 4000)
+
+    def delete_file(self) -> None:
+        path = self._selected_file_path()
+        if path is None:
+            return
         if (
             QMessageBox.question(
                 self,
